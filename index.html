@@ -2208,5 +2208,141 @@ window.CQ_LUB=({M,ab,sf,cap,thr},p,[i,to])=>{const x=p.pc[i],tot=q=>q.pc.reduce(
  return s+thr(p.id,x)*12+Math.random()*[30,10,1][M.lv-1]};
 })();
 </script>
+<script>
+/* ===== ADD-ON 12 Cờ Quán: BOT CARO CÔNG THỦ TOÀN DIỆN =====
+   Dán SAU add-on 11, ngay trên </body>.
+   Dễ: biết thắng/chặn nhưng hay sai · Vừa: biết ép thắng + chặn ép thắng · Khó: tìm kiếm sâu, bẫy 4-4, 4-3, 3-3 */
+(()=>{
+const K=1e6,W2=2e6,WIN=1e9,INF=1e15,now=()=>performance.now(),keyOf=(r,c)=>(r+K)*W2+c+K;
+
+function think(S,lv){
+ const k=S.k,n=S.n,me=S.turn+1,op=3-me,km1=k-1,L=2*k-1;
+ /* ---- 1. đổi bàn thưa thành lưới nhỏ quanh các quân ---- */
+ const st=[];for(const s in S.b){const i=+s;st.push([Math.floor(i/W2)-K,i%W2-K,S.b[s]])}
+ if(!st.length)return null;
+ const last=S.last?[Math.floor(S.last.t/W2)-K,S.last.t%W2-K]:null;
+ const bbox=a=>{let r0=1e9,r1=-1e9,c0=1e9,c1=-1e9;for(const x of a){if(x[0]<r0)r0=x[0];if(x[0]>r1)r1=x[0];if(x[1]<c0)c0=x[1];if(x[1]>c1)c1=x[1]}return[r0,r1,c0,c1]};
+ let use=st,[r0,r1,c0,c1]=bbox(st);
+ if(last&&(r1-r0>50||c1-c0>50)){use=st.filter(x=>Math.max(Math.abs(x[0]-last[0]),Math.abs(x[1]-last[1]))<=24);[r0,r1,c0,c1]=bbox(use)}
+ const PAD=Math.max(7,k+2);r0-=PAD;r1+=PAD;c0-=PAD;c1+=PAD;
+ if(n){r0=Math.max(r0,0);c0=Math.max(c0,0);r1=Math.min(r1,n-1);c1=Math.min(c1,n-1)}
+ const B=k+1,H=r1-r0+1,Wc=c1-c0+1,Wd=Wc+2*B,SZ=Wd*(H+2*B),g=new Int8Array(SZ).fill(3),nb=new Int8Array(SZ),
+ D=[1,Wd,Wd+1,Wd-1],SC=[null,new Float64Array(SZ),new Float64Array(SZ)],CT=[null,new Int8Array(SZ),new Int8Array(SZ)],
+ v=new Int8Array(L),comp=new Int32Array(64);
+ for(let r=0;r<H;r++)g.fill(0,(r+B)*Wd+B,(r+B)*Wd+B+Wc);
+ const out=i=>({f:null,t:keyOf(Math.floor(i/Wd)-B+r0,i%Wd-B+c0)});
+
+ /* ---- 2. chấm điểm một ô: thắng / 4-4 / 4-3 / 4 / 3-3 / ba mở ---- */
+ function analyze(idx,p){
+  g[idx]=p;let tot=0,win=0,nc=0,o3=0;
+  for(let di=0;di<4;di++){const d=D[di];
+   for(let j=0;j<L;j++)v[j]=g[idx+(j-km1)*d];
+   let has4=0,n3=0;
+   for(let s=0;s<k;s++){let cnt=0,e=-1,bad=0;
+    for(let t=0;t<k;t++){const x=v[s+t];if(x===p)cnt++;else if(x===0)e=s+t;else{bad=1;break}}
+    if(bad)continue;
+    if(cnt===k)win=1;
+    else if(cnt===k-1){has4=1;const cell=idx+(e-km1)*d;let f=0;for(let q=0;q<nc;q++)if(comp[q]===cell){f=1;break}if(!f&&nc<60)comp[nc++]=cell;tot+=4000}
+    else if(cnt===k-2){n3++;tot+=250}
+    else if(cnt===k-3)tot+=20;else tot+=cnt}
+   if(!has4&&n3>=2)o3++}
+  g[idx]=0;let ct,sc;
+  if(win){ct=5;sc=1e8}else if(nc>=2){ct=4;sc=1e7+tot}else if(nc===1){ct=o3?3:2;sc=(o3?1e6:8e4)+tot}
+  else if(o3>=2){ct=1;sc=3e5+tot}else{ct=0;sc=tot+(o3?1500:0)}
+  SC[p][idx]=sc;CT[p][idx]=ct}
+ function nbU(i,d){for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)nb[i+dy*Wd+dx]+=d}
+ function refresh(idx){for(let di=0;di<4;di++){const d=D[di];for(let s=-1;s<=1;s+=2)for(let j=1;j<k;j++){const c=idx+s*j*d;if(g[c]===0){analyze(c,1);analyze(c,2)}else if(g[c]===3)break}}}
+ const place=(i,p)=>{g[i]=p;nbU(i,1);refresh(i)},unplace=i=>{g[i]=0;nbU(i,-1);refresh(i);analyze(i,1);analyze(i,2)};
+ function comp1(idx,p){for(let di=0;di<4;di++){const d=D[di];for(let j=0;j<L;j++)v[j]=g[idx+(j-km1)*d];
+  for(let s=0;s<k;s++){let cnt=0,e=-1,bad=0;for(let t=0;t<k;t++){const x=v[s+t];if(x===p)cnt++;else if(x===0)e=s+t;else{bad=1;break}}if(!bad&&cnt===k-1)return idx+(e-km1)*d}}return -1}
+
+ for(const[r,c,p]of use){const i=(r-r0+B)*Wd+c-c0+B;g[i]=p;nbU(i,1)}
+ for(let r=0;r<H;r++){let i=(r+B)*Wd+B;for(let c=0;c<Wc;c++,i++)if(g[i]===0){analyze(i,1);analyze(i,2)}}
+
+ /* ---- 3. VCF: chuỗi liên tiếp ép bằng nước 4 dẫn tới thắng ---- */
+ let vn=0,vMax=0,vstop=0,vdl=0,stop=0,deadline=0,nodes=0;
+ function vcf(p,d){
+  if(d<=0||vstop||++vn>vMax)return -1;
+  if((vn&31)===0&&now()>vdl){vstop=1;return -1}
+  const o=3-p,Cp=CT[p],Co=CT[o],Sp=SC[p],f=[];let oppw=0;
+  for(let r=0;r<H;r++){let i=(r+B)*Wd+B;for(let c=0;c<Wc;c++,i++){
+   if(g[i]!==0||nb[i]===0)continue;
+   if(Cp[i]===5)return i;
+   if(Co[i]===5)oppw=1;
+   if(Cp[i]>=2)f.push(i)}}
+  if(oppw||!f.length)return -1;
+  f.sort((a,b)=>Sp[b]-Sp[a]);
+  for(const i of f){
+   if(Cp[i]>=4)return i;                 /* 4-4 hoặc tứ mở: đối thủ không chặn nổi */
+   place(i,p);const u=comp1(i,p);let ok=-1;
+   if(u>=0&&g[u]===0&&CT[o][u]!==5){place(u,o);ok=vcf(p,d-1);unplace(u)}
+   unplace(i);
+   if(ok>=0)return i;
+   if(vstop)return -1}
+  return -1}
+
+ /* ---- 4. Tìm kiếm alpha-beta (có mở rộng khi bị ép chặn) ---- */
+ const WD=[0,14,10,8,6,5,4,4,3,3,3,3,3,3,3,3],wmax=[0,6,9,14][lv];
+ function evaluate(p,arr){const o=3-p,Sp=SC[p],So=SC[o];let a=0,a2=0,b=0,b2=0;
+  for(let q=0;q<arr.length;q++){const i=arr[q],x=Sp[i],y=So[i];if(x>a){a2=a;a=x}else if(x>a2)a2=x;if(y>b){b2=b;b=y}else if(y>b2)b2=y}
+  return a*1.15+a2*.3-b-b2*.3}
+ function ab(p,d,al,be,ply){
+  if((++nodes&255)===0&&now()>deadline)stop=1;if(stop)return 0;
+  if(ply>36)return 0;
+  const o=3-p,Sp=SC[p],Cp=CT[p],Co=CT[o],arr=[];let ob=-1,oc=0,top=0;
+  for(let r=0;r<H;r++){let i=(r+B)*Wd+B;for(let c=0;c<Wc;c++,i++){
+   if(g[i]!==0||nb[i]===0)continue;
+   if(Cp[i]===5)return WIN-ply;
+   if(Co[i]===5){ob=i;oc++}
+   arr.push(i);if(Sp[i]>top)top=Sp[i]}}
+  if(oc>1)return -(WIN-ply-1);
+  let ms;
+  if(oc===1)ms=[ob];
+  else{
+   if(!arr.length)return 0;
+   if(top>=1e7)return WIN-ply-2;
+   if(d<=0){
+    if(top>=8e4&&ply<8){vn=0;vMax=600;vstop=0;vdl=Math.min(deadline,now()+60);const f=vcf(p,6);if(f>=0)return WIN-ply-8}
+    return evaluate(p,arr)}
+   const So=SC[o],wd=Math.min(WD[ply]||3,wmax);
+   arr.sort((a,b)=>(Sp[b]+.9*So[b])-(Sp[a]+.9*So[a]));ms=arr.length>wd?arr.slice(0,wd):arr}
+  let best=-INF;
+  for(const m of ms){place(m,p);const x=-ab(o,oc===1?d:d-1,-be,-al,ply+1);unplace(m);
+   if(stop)return 0;if(x>best)best=x;if(x>al)al=x;if(al>=be)break}
+  return best}
+
+ /* ---- 5. Quyết định nước đi ---- */
+ const tl=[0,140,520,2500][lv],maxD=[0,2,4,16][lv];deadline=now()+tl;
+ let bc=-1,bn=0;const cand=[];
+ for(let r=0;r<H;r++){let i=(r+B)*Wd+B;for(let c=0;c<Wc;c++,i++){
+  if(g[i]!==0||nb[i]===0)continue;
+  if(CT[me][i]===5)return out(i);                         /* thắng ngay */
+  if(CT[op][i]===5){bc=i;bn++}
+  cand.push(i)}}
+ if(bn&&!(lv===1&&Math.random()<.2))return out(bc);       /* chặn nước thắng của đối thủ */
+ if(!cand.length)return null;
+ if(lv>1){vn=0;vMax=lv===3?8000:1500;vstop=0;vdl=now()+tl*.35;const f=vcf(me,lv===3?16:6);if(f>=0)return out(f)}   /* mình có chuỗi ép thắng */
+ let defend=false;
+ if(lv>1){vn=0;vMax=lv===3?5000:1000;vstop=0;vdl=now()+tl*.25;defend=vcf(op,lv===3?12:4)>=0}                       /* đối thủ có chuỗi ép thắng */
+ const Sm=SC[me],So=SC[op];cand.sort((a,b)=>(Sm[b]+.95*So[b])-(Sm[a]+.95*So[a]));
+ let rc=cand.slice(0,defend?30:[0,6,10,16][lv]);
+ if(defend){const safe=[];
+  for(const m of rc){if(CT[me][m]>=2){safe.push(m);continue}
+   place(m,me);vn=0;vstop=0;vdl=now()+80;vMax=1500;const bad=vcf(op,12)>=0;unplace(m);if(!bad)safe.push(m)}
+  if(safe.length)rc=safe}
+ let best=rc[0],sc=new Map;
+ for(let d=1;d<=maxD&&!stop;d++){
+  let al=-INF,bm=null;const ns=new Map;
+  for(const m of rc){place(m,me);const x=-ab(op,d-1,-INF,-al,1);unplace(m);if(stop)break;ns.set(m,x);if(x>al){al=x;bm=m}}
+  if(stop)break;best=bm;sc=ns;
+  rc.sort((a,b)=>(ns.get(b)??-INF)-(ns.get(a)??-INF));
+  if(Math.abs(al)>WIN/2)break}
+ if(lv<3&&rc.length>1&&Math.random()<(lv===1?.45:.1)){const p=rc[Math.floor(Math.random()*Math.min(3,rc.length))];if((sc.get(p)??0)>-WIN/2)best=p}
+ return out(best)}
+
+const old=Games.caro.bot;
+Games.caro.bot=(S,lv)=>{try{if(S.cnt>0){const m=think(S,lv);if(m)return m}}catch(e){console.error('caro bot',e)}return old(S,lv)};
+})();
+</script>
 </body></html>
 
